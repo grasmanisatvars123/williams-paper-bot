@@ -25,7 +25,7 @@
   "10:56 Stops broker\u012b pie 732.10."
  ],
  "open_done": true,
- "noon_done": false,
+ "noon_done": true,
  "close_done": false,
  "done": false,
  "close_time": "16:00"
