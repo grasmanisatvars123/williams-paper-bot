@@ -1,0 +1,32 @@
+{
+ "day": "2026-12-01",
+ "open_px": 735.55,
+ "prior_high": 735.74,
+ "prior_low": 728.83,
+ "up": 739.01,
+ "dn": 732.1,
+ "qty": 547,
+ "equity": 101241.49,
+ "mode": "watch",
+ "orders": {
+  "entry": "c0053b13-3257-4a31-ba83-f3b20a4f88b1"
+ },
+ "trade": {
+  "side": 1,
+  "entry": 739.119708,
+  "entry_time": "10:55",
+  "stop": 732.1,
+  "qty": 547,
+  "stop_order": "fbe8f8dd-74b5-4beb-824c-8c126455e0c0"
+ },
+ "notes": [
+  "10:47 L\u012bme\u0146i: pirkt virs 739.01, p\u0101rdot zem 732.10, 547 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00.",
+  "10:55 Ieeja pirkt 547 pie 739.12 (l\u012bmenis 739.01).",
+  "10:56 Stops broker\u012b pie 732.10."
+ ],
+ "open_done": true,
+ "noon_done": false,
+ "close_done": false,
+ "done": false,
+ "close_time": "16:00"
+}
