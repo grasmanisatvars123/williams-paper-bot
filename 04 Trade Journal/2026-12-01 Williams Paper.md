@@ -5,7 +5,7 @@ symbol: SPY
 account: paper
 strategy: "[[Overnight Report 2026-11-18|Williams]]"
 trades: 1
-result_R: 
+result_R: -0.04
 ---
 # 2026-12-01 Williams Paper Bot
 
@@ -20,7 +20,7 @@ Rakstījis bots. Noteikums: pārrāvums no atvēršanas ± puse no vakardienas d
 ## Darījums
 | Virziens | Ieeja | Laiks | Stops | Izeja | Laiks | Kā | P&L $ | R |
 |---|---|---|---|---|---|---|---|---|
-| pirkt | 739.12 | 10:55 | 732.10 | atvērts | | | | |
+| pirkt | 739.12 | 10:55 | 732.10 | 738.81 | 15:58 | slēgums | -169.41 | -0.04 |
 
 ## Piezīmes
 - 10:47 Līmeņi: pirkt virs 739.01, pārdot zem 732.10, 547 akcijas. Bots vēro cenu līdz 12:00.
