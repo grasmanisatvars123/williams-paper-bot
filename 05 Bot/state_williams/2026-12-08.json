@@ -1,0 +1,21 @@
+{
+ "day": "2026-12-08",
+ "open_px": null,
+ "prior_high": null,
+ "prior_low": null,
+ "up": null,
+ "dn": null,
+ "qty": 0,
+ "equity": null,
+ "mode": "orders",
+ "orders": {},
+ "trade": null,
+ "notes": [
+  "17:40 R\u012bta palai\u0161ana nenotika (GitHub to neizpild\u012bja laik\u0101). Dar\u012bjuma nav."
+ ],
+ "open_done": true,
+ "noon_done": true,
+ "close_done": true,
+ "done": true,
+ "close_time": "16:00"
+}
