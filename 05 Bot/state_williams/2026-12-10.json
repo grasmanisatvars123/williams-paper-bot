@@ -17,7 +17,12 @@
   "entry_time": "09:40",
   "stop": 711.52,
   "qty": 568,
-  "stop_order": "ef01a573-ea1c-47d3-a464-ba2eb317af44"
+  "stop_order": "ef01a573-ea1c-47d3-a464-ba2eb317af44",
+  "exit": 711.421092,
+  "exit_time": "11:00",
+  "how": "stops",
+  "pnl": -7659.069903999945,
+  "R": -1.0073892615594442
  },
  "notes": [
   "09:31 L\u012bme\u0146i: pirkt virs 724.61, p\u0101rdot zem 711.52, 568 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00.",
@@ -25,8 +30,8 @@
   "09:40 Stops broker\u012b pie 711.52."
  ],
  "open_done": true,
- "noon_done": false,
- "close_done": false,
- "done": false,
+ "noon_done": true,
+ "close_done": true,
+ "done": true,
  "close_time": "16:00"
 }
