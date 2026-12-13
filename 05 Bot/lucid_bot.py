@@ -6,7 +6,7 @@ stop at the other level, out at 15:58. 1 Micro E-mini S&P (MES, $5 per S&P point
 10 S&P points). Size since 2026-12-13 (Trading Vault lab "2026-12-13 Lucid Optimizer", rule "W1 B300/B400", chosen
 on 2016-2022 and checked on 2022-2026): MES = floor(budget / (stop distance per MES + $4.50)), at most 20, with the
 budget $300 in the evaluation and $400 in the funded account, DOUBLED on NR4 days (yesterday's range narrower than
-each of the 3 sessions before). The imagined books use that MES count with the real fill prices; the Alpaca order
+each of the 3 sessions before). Funded scaling plan: at most 10 MES while the profit is under $1,000. The imagined books use that MES count with the real fill prices; the Alpaca order
 itself is capped by the account's buying power (a 100,000 USD paper account fits about 11 MES).
 
 The bot keeps two virtual books in state_lucid/ledger.json, updated once per finished day:
@@ -48,7 +48,8 @@ TODAY = dict(day=None, nr4=False)          # filled by auto() before the William
 def mes_count(up, dn):
     b = load_book()
     budget = (BUDGET_EVAL if b["phase"] == "eval" else BUDGET_FUNDED) * (NR4_FACTOR if TODAY["nr4"] else 1.0)
-    return int(min(MAX_MES, budget // ((up - dn) * MES_SHARES + COST_MES))), budget
+    cap = MAX_MES if b["phase"] == "eval" or b["bal"] - START >= 1000 else 10    # Lucid funded scaling plan
+    return int(min(cap, budget // ((up - dn) * MES_SHARES + COST_MES))), budget
 
 
 def size_shares(eq, cap, up, dn, o):
