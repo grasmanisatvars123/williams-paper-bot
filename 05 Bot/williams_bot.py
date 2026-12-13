@@ -5,8 +5,9 @@ Rule (03 Strategies/Overnight Report 2026-11-18.md, the only rule positive in ev
   entry    = the first level price reaches before 12:00 New York: up = buy, down = sell (one trade a day)
   stop     = the other level; no target; out at the close
 
-Alpaca refuses a buy stop and a sell stop on the same symbol at once ("potential wash trade"), so the bot watches
-the price itself from 09:31 to 12:00 and enters at market, then places the stop at Alpaca. Three runs a day:
+Alpaca refuses a buy stop and a sell stop on the same symbol at once ("potential wash trade"), so from 09:31 to 12:00
+the bot keeps ONE entry stop order at the nearer level and moves it when the price nears the other level (since
+2026-12-13; before, it polled the price every 10 s and entered at market), then places the stop at Alpaca. Three runs a day:
   open   (~09:31-12:00) work out the levels, watch, enter, place the stop
   noon   (~12:00)       nothing left to do in watch mode except check the stop
   close  (~14:00-15:58) keep the stop until 15:58, then close with a market order
@@ -62,7 +63,7 @@ def px(x):
 # ---------------------------------------------------------------- state and journal
 def new_state(day):
     return dict(day=day, open_px=None, prior_high=None, prior_low=None, up=None, dn=None, qty=0, equity=None,
-                mode="orders", orders={}, trade=None, notes=[], open_done=False, noon_done=False, close_done=False,
+                mode="orders", orders={}, entry_side=None, trade=None, notes=[], open_done=False, noon_done=False, close_done=False,
                 done=False, close_time="16:00")
 
 
@@ -261,28 +262,77 @@ def record_leftover(api, o, day):
             return
 
 
+def entered(api, s, side, o):
+    """An entry order has filled (or is filling): record the trade and protect it."""
+    for _ in range(60):
+        o = api.order(o["id"])
+        if o.get("status") == "filled": break
+        time.sleep(1)
+    f = fill(o)
+    if f:
+        s["trade"] = dict(side=side, entry=f[0], entry_time=f"{f[1]:%H:%M}", stop=s["dn"] if side == 1 else s["up"],
+                          qty=int(float(o["filled_qty"])), stop_order=None)
+        note(s, f"Ieeja {'pirkt' if side == 1 else 'pārdot'} {s['trade']['qty']} pie {f[0]:.2f} (līmenis "
+                f"{s['up'] if side == 1 else s['dn']:.2f}).")
+    protect(api, s)
+
+
+def cancel_entry(api, s, oid):
+    """Cancel the waiting entry stop; True when it had filled first (then the trade is recorded)."""
+    cancel_quiet(api, oid)
+    for _ in range(20):
+        o = api.order(oid)
+        if o.get("status") in ("canceled", "expired", "rejected", "filled"): break
+        time.sleep(1)
+    if fill(o):
+        entered(api, s, 1 if o["side"] == "buy" else -1, o)
+        return True
+    return False
+
+
 def watch(api, s):
-    """Poll the price until 12:00; on a level, enter at market, then protect the position with its stop."""
+    """Until 12:00 keep ONE stop order at the nearer level (Alpaca refuses a buy stop and a sell stop together), so the
+    entry is exactly at the level, as in the backtest, even on a short touch. The order moves to the other level when
+    the price is past the middle by 12.5 % of the range (no flapping). If the price is beyond a level without our
+    order there, enter at market as before. Since 2026-12-13; before, the bot polled the price every 10 s and
+    missed the 2026-12-04 touch."""
     day, end = s["day"], at(s["day"], ENTRY_END)
+    up, dn = s["up"], s["dn"]
+    mid, band = (up + dn) / 2, 0.125 * (up - dn)
+    cur, waits = None, 0                                   # (side, order id) of the waiting entry stop
+    if s["orders"].get("entry") and s.get("entry_side"):  # a restarted run picks up its order
+        cur = (s["entry_side"], s["orders"]["entry"])
     while now() < end:
+        if cur:
+            o = api.order(cur[1])
+            if fill(o):
+                entered(api, s, 1 if cur[0] == "buy" else -1, o); return
+            if o.get("status") in ("canceled", "expired", "rejected"):
+                note(s, f"Ieejas orderis {o.get('status')}."); cur = None
         p = api.latest_price(SYMBOL)
-        side = 1 if p >= s["up"] else (-1 if p <= s["dn"] else 0)
-        if side:
+        if p >= up or p <= dn:
+            side = 1 if p >= up else -1
+            if cur and ((cur[0] == "buy") == (side == 1)) and waits < 3:
+                waits += 1; time.sleep(2); continue       # our stop is there and should be filling
+            if cur and cancel_entry(api, s, cur[1]): return
             o = api.market_order(SYMBOL, "buy" if side == 1 else "sell", s["qty"], f"{ORDER_PREFIX}-{day}-entry")
-            s["orders"] = {"entry": o["id"]}; save(s)
-            for _ in range(60):
-                o = api.order(o["id"])
-                if o.get("status") == "filled": break
-                time.sleep(1)
-            f = fill(o)
-            if f:
-                s["trade"] = dict(side=side, entry=f[0], entry_time=f"{f[1]:%H:%M}", stop=s["dn"] if side == 1 else s["up"],
-                                  qty=int(float(o["filled_qty"])), stop_order=None)
-                note(s, f"Ieeja {'pirkt' if side == 1 else 'pārdot'} {s['trade']['qty']} pie {f[0]:.2f} (līmenis "
-                        f"{s['up'] if side == 1 else s['dn']:.2f}).")
-            protect(api, s)
-            return
+            s["orders"] = {"entry": o["id"]}; s["entry_side"] = None; save(s)
+            entered(api, s, side, o); return
+        want = "buy" if p > mid + band else "sell" if p < mid - band else (cur[0] if cur else ("buy" if p >= mid else "sell"))
+        if not cur or cur[0] != want:
+            if cur and cancel_entry(api, s, cur[1]): return
+            try:
+                so = api.stop_order(SYMBOL, want, s["qty"], up if want == "buy" else dn,
+                                    f"{ORDER_PREFIX}-{day}-in-{int(time.time())}")
+                cur = (want, so["id"])
+                s["orders"] = {"entry": so["id"]}; s["entry_side"] = want; save(s)
+            except ApiError as e:
+                log.info("entry stop refused: %s", e); cur = None
+                s["orders"] = {}; s["entry_side"] = None
         time.sleep(POLL)
+    if cur and cancel_entry(api, s, cur[1]):
+        return
+    s["orders"] = {}; s["entry_side"] = None
 
 
 def protect(api, s):
@@ -332,6 +382,10 @@ def protect(api, s):
 def phase_noon(api, s):
     day, end = s["day"], at(s["day"], ENTRY_END)
     sleep_until(end)
+    if s["mode"] == "watch" and s["orders"].get("entry") and not s["trade"]:   # left by a run that stopped early
+        if cancel_entry(api, s, s["orders"]["entry"]) and s["trade"] and s["trade"]["entry_time"] >= ENTRY_END:
+            close_now(api, s, "ieeja pēc 12:00, aizvērts")
+        s["orders"] = {}; s["entry_side"] = None
     if s["mode"] == "orders" and s["orders"]:
         o = {k: api.order(v) for k, v in s["orders"].items()}
         f = {k: fill(v) for k, v in o.items()}
@@ -414,6 +468,9 @@ def auto(api):
     try:
         if s["open_done"] and s.get("up") is not None and at(day, "09:31") <= t < at(day, s["close_time"]):
             protect(api, s); save(s)                         # every run first checks the account itself
+        if (s["open_done"] and not s["noon_done"] and s["mode"] == "watch" and not s["trade"]
+                and at(day, "09:31") <= t < at(day, ENTRY_END)):
+            watch(api, s); save(s)                           # a run that stopped early left its entry order: resume
         if not s["open_done"]:
             if t < at(day, "11:45"):
                 phase_open(api, s); save(s); message(s)
