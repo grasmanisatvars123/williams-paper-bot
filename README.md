@@ -37,3 +37,13 @@ and a **2R target**; entry with one stop order at the nearer level (no more pric
 (take-profit + stop). Source: Trading Vault `03 Strategies/Strategy Lab/2026-12-13 Profit Search.md` (pre-registered,
 chosen on 2016-2022, better on 2022-2026 and with double costs). The Lucid bot also follows Lucid's funded scaling
 plan (max 10 micros while the profit is under $1,000).
+
+## QQQ NOISE on the Lucid account (2026-12-13)
+`05 Bot/noise_bot.py`, workflow `noise-bot.yml` (own concurrency group). Noise-area momentum on QQQ: checks at
+10:00, 10:30 ... 15:30, long above / short below the band, flat inside, out in the closing auction (market-on-close
+order at 15:45). Size in MNQ (~80 QQQ shares) from half of the Lucid budget; the SPY Williams part of the Lucid bot
+gets the other half (`NOISE_ON` / `SPLIT` in `lucid_bot.py`). The Lucid book reads the day's QQQ fills from Alpaca
+(the MNQ count is in each order's client id) and books Williams + NOISE together after 16:00.
+Offline check: 40 random 2023-2026 days replayed through the bot with the real minutes gave the same P&L as the lab
+on 40/40 days; three runs handing over gave the same result as one run on 39/40 (the other was a check run 20 minutes
+late, as designed).

@@ -35,6 +35,10 @@ TAX = 0.255
 RESET_FEE = 53.0
 EVAL_FEE, START, TARGET, MLL, TRAIL_LOCK, LOCKED_FLOOR = 76.0, 25000.0, 1250.0, 1000.0, 26100.0, 25100.0
 EUR_START = 20000.0
+# Since 2026-12-13 (lab "2026-12-13 Profit Search", part 4 "P3"): QQQ NOISE (noise_bot.py, its own GitHub workflow)
+# trades on the same paper account; each of the two signals gets HALF of the Lucid budget. False = Williams alone.
+NOISE_ON = True
+SPLIT = 0.5 if NOISE_ON else 1.0
 
 wb.NAME = "Lucid Paper"
 wb.MSG_HEAD = "Lucid bots (iedomāts Lucid 25K konts)"
@@ -47,7 +51,7 @@ TODAY = dict(day=None, nr4=False)          # filled by auto() before the William
 
 def mes_count(up, dn, o):
     b = load_book()
-    budget = (BUDGET_EVAL if b["phase"] == "eval" else BUDGET_FUNDED) * (NR4_FACTOR if TODAY["nr4"] else 1.0)
+    budget = (BUDGET_EVAL if b["phase"] == "eval" else BUDGET_FUNDED) * SPLIT * (NR4_FACTOR if TODAY["nr4"] else 1.0)
     cap = MAX_MES if b["phase"] == "eval" or b["bal"] - START >= 1000 else 10    # Lucid funded scaling plan
     return int(min(cap, budget // (wb.risk_per_share(up, dn, o) * MES_SHARES + COST_MES))), budget
 
@@ -188,9 +192,9 @@ def summary(b):
 
 # ---------------------------------------------------------------- run
 def check_account(api):
-    """Refuse to trade on an account that holds anything but SPY (e.g. the Williams/bot 3 account with VOO)."""
+    """Refuse to trade on an account that holds anything but SPY and QQQ (e.g. the Williams/bot 3 account with VOO)."""
     a = api.account()
-    other = [p["symbol"] for p in api._t("/v2/positions") if p["symbol"] != wb.SYMBOL]
+    other = [p["symbol"] for p in api._t("/v2/positions") if p["symbol"] not in (wb.SYMBOL, "QQQ")]
     if other:
         raise SystemExit(f"Account {a['account_number']} holds {other}: not an empty Lucid account. Refusing to start.")
     if float(a["equity"]) < 25500:
@@ -212,8 +216,20 @@ def auto(api):
     s = wb.load(day)
     if not s["done"]:
         return
+    noise = 0.0
+    if NOISE_ON:
+        import noise_bot as nb
+        sess = wb.session(api, day)
+        if sess and sess[1] == "16:00" and wb.now() < wb.at(day, "16:30"):
+            wb.sleep_until(wb.at(day, "15:59:40"))        # noise_bot closes at 15:59; this is only the safety net
+            if nb.broker_qty(api) != 0 and not api.open_orders("QQQ"):   # an open order = the closing-auction exit
+                q = nb.broker_qty(api)
+                api.market_order("QQQ", "sell" if q > 0 else "buy", abs(q), f"L-{day}-qqq-safety")
+                print("QQQ pozīcija vēl bija atvērta 15:59:40, aizvērta.")
+            wb.sleep_until(wb.at(day, "16:00:30"))
+        noise = nb.day_pnl(api, day)
     b = load_book()
-    event = book_day(b, day, day_pnl(s))
+    event = book_day(b, day, day_pnl(s) + noise)
     if event is None and day in b["days"] and b.get("last_msg") == day:
         return
     b["last_msg"] = day
@@ -223,7 +239,7 @@ def auto(api):
         plan = json.load(open(mf_)) if os.path.exists(mf_) else {}
         f.write(f"## Iedomātie konti (Claude bots)\n- Plāns: {plan.get('mes', 0)} MES, riska budžets {plan.get('budget', 0):.0f} $"
                 f"{' (NR4 diena, divkāršs)' if plan.get('nr4') else ''}\n- Dienas rezultāts Lucid kontā (pēc 4,50 $ izmaksām "
-                f"uz MES): {day_pnl(s):+.2f} $\n" + (f"- {event}\n" if event else "") + f"- {summary(b)}\n")
+                f"uz MES): Williams {day_pnl(s):+.2f} $" + (f", QQQ NOISE {noise:+.2f} $" if NOISE_ON else "") + "\n" + (f"- {event}\n" if event else "") + f"- {summary(b)}\n")
     txt = " ".join(x for x in (event, summary(b)) if x)
     mf = os.environ.get("MSG_FILE")
     if mf:
