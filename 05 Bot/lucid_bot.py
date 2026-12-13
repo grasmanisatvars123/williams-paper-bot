@@ -2,9 +2,12 @@
 were a LucidFlex $25K futures account (the user's request on 2026-12-13). PAPER ONLY, nothing here is real money.
 
 Trades: exactly the Williams rule (williams_bot.py): SPY breakout of open +/- 0.5 x yesterday's range until 12:00,
-stop at the other level, out at 15:58. Size: 50 SPY shares = about 1 Micro E-mini S&P (MES, $5 per S&P point; 1 SPY
-dollar ~ 10 S&P points); a day is skipped when the stop is more than $500 away for that size (sizing rule S1 in
-05 Bot/backtest/lucid_flex_sim.py of the Trading Vault, the best of three in the 2016-2026 what-if).
+stop at the other level, out at 15:58. 1 Micro E-mini S&P (MES, $5 per S&P point) ~ 50 SPY shares (1 SPY dollar ~
+10 S&P points). Size since 2026-12-13 (Trading Vault lab "2026-12-13 Lucid Optimizer", rule "W1 B300/B400", chosen
+on 2016-2022 and checked on 2022-2026): MES = floor(budget / (stop distance per MES + $4.50)), at most 20, with the
+budget $300 in the evaluation and $400 in the funded account, DOUBLED on NR4 days (yesterday's range narrower than
+each of the 3 sessions before). The imagined books use that MES count with the real fill prices; the Alpaca order
+itself is capped by the account's buying power (a 100,000 USD paper account fits about 11 MES).
 
 The bot keeps two virtual books in state_lucid/ledger.json, updated once per finished day:
   1. "Lucid 25K Flex": balance from $25,000, P&L per MES minus $4.50 (commission+fees $2.00 assumed, slippage 1 tick
@@ -14,8 +17,8 @@ The bot keeps two virtual books in state_lucid/ledger.json, updated once per fin
      (min $500), trader keeps 90 %. A breached account buys a new evaluation.
   2. "20 000 EUR": the same trades as if made with the user's own 20,000 EUR (same costs), shown before and after
      Latvian 25.5 % tax on profit, at EUR/USD 1.0791 (2026-12-13).
-The Alpaca account balance itself is not used for size: it should be 30,000 USD or more, because Alpaca blocks day
-trading under 25,000 USD (pattern day trader rule).
+The Alpaca account balance itself is not used for size: it must stay above 25,000 USD (Alpaca blocks day trading
+under that, pattern day trader rule); the default 100,000 USD of a new paper account is best.
 
 Run:  python lucid_bot.py auto | scan | status      (keys: GitHub secrets LUCID_ALPACA_API_KEY / _SECRET_KEY)
 """
@@ -25,10 +28,11 @@ import williams_bot as wb
 from alpaca import Alpaca
 
 MES_SHARES = 50
-MAX_RISK_MES = 500.0
+BUDGET_EVAL, BUDGET_FUNDED, NR4_FACTOR, MAX_MES = 300.0, 400.0, 2.0, 20
 COST_MES = 4.50
 EURUSD = 1.0791
 TAX = 0.255
+RESET_FEE = 53.0
 EVAL_FEE, START, TARGET, MLL, TRAIL_LOCK, LOCKED_FLOOR = 76.0, 25000.0, 1250.0, 1000.0, 26100.0, 25100.0
 EUR_START = 20000.0
 
@@ -36,11 +40,49 @@ wb.NAME = "Lucid Paper"
 wb.MSG_HEAD = "Lucid bots (iedomāts Lucid 25K konts)"
 wb.ORDER_PREFIX = "L"
 wb.STATE_DIR = os.path.join(wb.HERE, "state_lucid")
-wb.size_shares = lambda eq, cap, up, dn, o: MES_SHARES if (up - dn) * MES_SHARES <= MAX_RISK_MES and up * MES_SHARES <= cap else 0
-wb.skip_text = lambda up, dn: (f"Stops pārāk tālu ({(up - dn) * MES_SHARES:.0f} $ uz 1 MES, robeža {MAX_RISK_MES:.0f} $) "
-                               f"vai līmeņi pārāk tuvu, darījuma nebūs.")
 LEDGER = os.path.join(wb.STATE_DIR, "ledger.json")
 log = logging.getLogger("lucid")
+TODAY = dict(day=None, nr4=False)          # filled by auto() before the Williams phases run
+
+
+def mes_count(up, dn):
+    b = load_book()
+    budget = (BUDGET_EVAL if b["phase"] == "eval" else BUDGET_FUNDED) * (NR4_FACTOR if TODAY["nr4"] else 1.0)
+    return int(min(MAX_MES, budget // ((up - dn) * MES_SHARES + COST_MES))), budget
+
+
+def size_shares(eq, cap, up, dn, o):
+    k, budget = mes_count(up, dn)
+    json.dump(dict(mes=k, budget=budget, nr4=TODAY["nr4"]), open(mes_file(TODAY["day"]), "w"))
+    return int(min(k * MES_SHARES, cap / max(up, o))) if k > 0 else 0
+
+
+def skip_text(up, dn):
+    k, budget = mes_count(up, dn)
+    return (f"Stops pārāk tālu: 1 MES riskētu {(up - dn) * MES_SHARES + COST_MES:.0f} $, šodienas riska budžets "
+            f"{budget:.0f} $. Darījuma nebūs.")
+
+
+def mes_file(day):
+    os.makedirs(wb.STATE_DIR, exist_ok=True)
+    return os.path.join(wb.STATE_DIR, f"{day}.mes.json")
+
+
+def nr4_today(api, day):
+    """Yesterday's 09:30-16:00 range narrower than each of the 3 sessions before (same as the lab)."""
+    d = pd.Timestamp(day)
+    cal = [c for c in api.calendar_range((d - pd.Timedelta(days=14)).date(), (d - pd.Timedelta(days=1)).date())
+           if c["date"] < day][-4:]
+    rg = []
+    for c in cal:
+        m1 = api.bars(wb.SYMBOL, "1Min", wb.at(c["date"], c["open"]), wb.at(c["date"], c["close"]) - pd.Timedelta(minutes=1), feed="sip")
+        m1 = m1[(m1.index >= wb.at(c["date"], c["open"])) & (m1.index < wb.at(c["date"], c["close"]))]
+        rg.append(float(m1.high.max() - m1.low.min()))
+    return len(rg) == 4 and rg[-1] < min(rg[:3])
+
+
+wb.size_shares = size_shares
+wb.skip_text = skip_text
 
 
 def n(x, sign=False):
@@ -68,11 +110,13 @@ def save_book(b):
 
 
 def day_pnl(s):
-    """Lucid dollars for the day: SPY P&L of 50 shares ~ 1 MES, minus costs."""
+    """Lucid dollars for the day: the planned MES count x (SPY move per share x 50 - costs), real fill prices."""
     t = s.get("trade")
     if not t or not t.get("exit"):
         return 0.0
-    return float(t["pnl"]) - COST_MES * t["qty"] / MES_SHARES
+    f = mes_file(s["day"])
+    k = json.load(open(f))["mes"] if os.path.exists(f) else t["qty"] / MES_SHARES
+    return k * ((t["exit"] - t["entry"]) * t["side"] * MES_SHARES - COST_MES)
 
 
 def book_day(b, day, p):
@@ -88,11 +132,12 @@ def book_day(b, day, p):
     floor = LOCKED_FLOOR if (b["locked"] or b["hi"] >= TRAIL_LOCK) else b["hi"] - MLL
     if b["bal"] <= floor:
         b["history"].append(dict(attempt=b["attempt"], phase=b["phase"], end=day, result="zaudējumu robeža"))
+        fee = RESET_FEE if b["phase"] == "eval" else EVAL_FEE
         event = (f"{'Pārbaudījums' if b['phase'] == 'eval' else 'Finansētais konts'} beidzās: bilance {n(b['bal'])} $ "
-                 f"aizsniedza zaudējumu robežu {n(floor)} $. Bots \"pērk\" jaunu pārbaudījumu par {EVAL_FEE:.0f} $.")
+                 f"aizsniedza zaudējumu robežu {n(floor)} $. Bots \"pērk\" jaunu pārbaudījumu par {fee:.0f} $.")
         keep = {k: b[k] for k in ("attempt", "fees", "payouts", "paid", "history", "eur", "eur_year", "days")}
         b.update(new_book()); b.update(keep)
-        b["attempt"] += 1; b["fees"] += EVAL_FEE
+        b["attempt"] += 1; b["fees"] += fee
         return event
     b["hi"] = max(b["hi"], b["bal"])
     b["locked"] = b["locked"] or b["hi"] >= TRAIL_LOCK
@@ -113,6 +158,11 @@ def book_day(b, day, p):
             b["payouts"].append(dict(day=day, request=round(req, 2), to_trader=round(0.9 * req, 2)))
             b.update(good=0, since=b["bal"], locked=True)
             event = f"IZMAKSA: pieprasīti {n(req)} $, tev 90 % = {n(0.9 * req)} $ (pirms nodokļa)."
+            if len(b["payouts"]) % 5 == 0:             # Lucid moves the account live after 5 payouts: start again
+                keep = {k: b[k] for k in ("attempt", "fees", "payouts", "paid", "history", "eur", "eur_year", "days")}
+                b["history"].append(dict(attempt=b["attempt"], phase="funded", end=day, result="5 izmaksas"))
+                b.update(new_book()); b.update(keep); b["attempt"] += 1; b["fees"] += EVAL_FEE
+                event += f" Tā bija 5. izmaksa: konts beidzas, bots \"pērk\" jaunu pārbaudījumu par {EVAL_FEE:.0f} $."
     return event
 
 
@@ -147,8 +197,16 @@ def check_account(api):
 
 def auto(api):
     check_account(api)
-    wb.auto(api)
     day = wb.now().date().isoformat()
+    s0 = wb.load(day)
+    if not s0["open_done"] and wb.session(api, day):
+        try:
+            TODAY.update(day=day, nr4=nr4_today(api, day))
+        except Exception as e:                        # no NR4 data: normal budget
+            log.info("NR4 check failed: %s", e); TODAY.update(day=day, nr4=False)
+        if TODAY["nr4"]: print(f"{day}: NR4 diena, riska budžets divkāršs")
+    TODAY["day"] = day
+    wb.auto(api)
     s = wb.load(day)
     if not s["done"]:
         return
@@ -159,8 +217,11 @@ def auto(api):
     b["last_msg"] = day
     save_book(b)
     with open(os.path.join(wb.JOURNAL_DIR, f"{day} {wb.NAME}.md"), "a", encoding="utf-8") as f:
-        f.write(f"## Iedomātie konti (Claude bots)\n- Dienas rezultāts Lucid kontā (pēc 4,50 $ izmaksām uz 1 MES): "
-                f"{day_pnl(s):+.2f} $\n" + (f"- {event}\n" if event else "") + f"- {summary(b)}\n")
+        mf_ = mes_file(day)
+        plan = json.load(open(mf_)) if os.path.exists(mf_) else {}
+        f.write(f"## Iedomātie konti (Claude bots)\n- Plāns: {plan.get('mes', 0)} MES, riska budžets {plan.get('budget', 0):.0f} $"
+                f"{' (NR4 diena, divkāršs)' if plan.get('nr4') else ''}\n- Dienas rezultāts Lucid kontā (pēc 4,50 $ izmaksām "
+                f"uz MES): {day_pnl(s):+.2f} $\n" + (f"- {event}\n" if event else "") + f"- {summary(b)}\n")
     txt = " ".join(x for x in (event, summary(b)) if x)
     mf = os.environ.get("MSG_FILE")
     if mf:

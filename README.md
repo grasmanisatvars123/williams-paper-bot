@@ -23,9 +23,10 @@ Nothing here is investment advice.
 
 ## Lucid paper bot (from 2026-12-13)
 `05 Bot/lucid_bot.py` and `.github/workflows/lucid-bot.yml`: the same Williams rules on a **second** Alpaca paper
-account, 50 SPY shares (about 1 Micro E-mini S&P), skipped when the stop is more than $500 away. It keeps two
+account. Size (since the 2026-12-13 lab "Lucid Optimizer"): MES = risk budget / (stop per MES + $4.50), budget $300 in
+the evaluation and $400 funded, doubled on NR4 days; 1 MES ~ 50 SPY shares. It keeps two
 imagined books in `05 Bot/state_lucid/ledger.json`: a LucidFlex 25K account (evaluation $76, target +$1,250, 40 %
 consistency, $1,000 end-of-day trailing max loss locked at $25,100, $4.50 costs per MES round trip, payouts 90 %)
 and the same trades on 20,000 EUR of own money before and after Latvian 25.5 % tax. Journal pages "Lucid Paper".
 Secrets `LUCID_ALPACA_API_KEY` / `LUCID_ALPACA_SECRET_KEY` (Desktop script "Lucid konts.bat"); without them each
-run stops at once. The Alpaca account should hold 30,000 USD or more (pattern day trader rule under 25,000 USD).
+run stops at once. The Alpaca account should keep the default 100,000 USD (never under 25,000 USD: pattern day trader rule).
