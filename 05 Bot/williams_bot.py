@@ -100,8 +100,8 @@ def journal(s):
     out = ["---", "tags: [trade]", f"date: {s['day']}", f"symbol: {SYMBOL}", "account: paper",
            'strategy: "[[Overnight Report 2026-11-18|Williams]]"', f"trades: {1 if t else 0}",
            f"result_R: {r:.2f}" if r is not None else "result_R: ", "---", f"# {s['day']} {NAME} Bot", "",
-           "Rakstījis bots. Noteikums: pārrāvums no atvēršanas ± puse no vakardienas diapazona, līdz 12:00 NY, "
-           "kopš 2026-12-13 0,6 × diapazons, stops pie atvēršanas cenas, mērķis 2R, citādi ārā pie slēguma. Papīra konts, nav īsta nauda.", "", "## Līmeņi"]
+           "Rakstījis bots. Noteikums (kopš 2026-12-13): pārrāvums no atvēršanas ± 0,6 × vakardienas diapazons, ieeja līdz 12:00 NY, "
+           "stops pie dienas atvēršanas cenas, mērķis 2R, citādi ārā pie slēguma. Papīra konts, nav īsta nauda.", "", "## Līmeņi"]
     if s["up"]:
         out += [f"- Vakardienas diapazons: {s['prior_low']:.2f} – {s['prior_high']:.2f} "
                 f"({s['prior_high'] - s['prior_low']:.2f} $)",
