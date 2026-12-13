@@ -34,6 +34,10 @@ POLL = 10
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = os.path.join(HERE, "state_williams")
 JOURNAL_DIR = os.path.join(os.path.dirname(HERE), "04 Trade Journal")
+# names that lucid_bot.py replaces (same rules, a second paper account)
+NAME = "Williams Paper"       # journal page "<day> <NAME>.md" and its title
+MSG_HEAD = "Williams bots"
+ORDER_PREFIX = "W"
 log = logging.getLogger("williams")
 
 
@@ -88,7 +92,7 @@ def journal(s):
     r = t.get("R") if t else None
     out = ["---", "tags: [trade]", f"date: {s['day']}", f"symbol: {SYMBOL}", "account: paper",
            'strategy: "[[Overnight Report 2026-11-18|Williams]]"', f"trades: {1 if t else 0}",
-           f"result_R: {r:.2f}" if r is not None else "result_R: ", "---", f"# {s['day']} Williams Paper Bot", "",
+           f"result_R: {r:.2f}" if r is not None else "result_R: ", "---", f"# {s['day']} {NAME} Bot", "",
            "Rakstījis bots. Noteikums: pārrāvums no atvēršanas ± puse no vakardienas diapazona, līdz 12:00 NY, "
            "stops otrā līnijā, ārā pie slēguma. Papīra konts, nav īsta nauda.", "", "## Līmeņi"]
     if s["up"]:
@@ -110,7 +114,7 @@ def journal(s):
     out += ["", "## Piezīmes"] + ([f"- {x}" for x in s["notes"]] or ["- Nav."])
     out += ["", "## Pārskats (Claude)", "*Salīdzinājums ar nākotnes testu (05 Bot/forward) un mācības.*", ""]
     os.makedirs(JOURNAL_DIR, exist_ok=True)
-    with open(os.path.join(JOURNAL_DIR, f"{s['day']} Williams Paper.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(JOURNAL_DIR, f"{s['day']} {NAME}.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(out))
 
 
@@ -127,7 +131,7 @@ def message(s):
     """A short plain-language message for the phone (written to $MSG_FILE; sent via WhatsApp).
     Nothing is sent while the bot is only waiting for a level."""
     t, d = s["trade"], s["day"]
-    head = f"Williams bots, {pd.Timestamp(d):%d.%m.} (mācību konts, nav īsta nauda):"
+    head = f"{MSG_HEAD}, {pd.Timestamp(d):%d.%m.} (mācību konts, nav īsta nauda):"
     if t and t.get("exit"):
         eq = float(s["equity"] or 0) + t["pnl"]
         bought = t["side"] == 1
@@ -192,6 +196,16 @@ def cancel_quiet(api, oid):
         log.info("cancel %s: %s", oid, e)
 
 
+# ---------------------------------------------------------------- size (lucid_bot.py replaces these two)
+def size_shares(eq, cap, up, dn, o):
+    """Shares: RISK_PCT of equity between the levels, at most `cap` dollars of SPY."""
+    return int(min(RISK_PCT * eq / max(up - dn, 1e-9), cap / max(up, o)))
+
+
+def skip_text(up, dn):
+    return f"Diapazons pārāk mazs ({up - dn:.2f} $), darījuma nebūs."
+
+
 # ---------------------------------------------------------------- phases
 def phase_open(api, s):
     day = s["day"]
@@ -212,10 +226,10 @@ def phase_open(api, s):
     eq = float(acct["equity"])
     bp = float(acct.get("daytrading_buying_power") or 0)    # Alpaca refuses orders above this
     cap = min(MAX_NOTIONAL * eq, 0.95 * bp) if bp > 0 else MAX_NOTIONAL * eq
-    qty = int(min(RISK_PCT * eq / max(up - dn, 1e-9), cap / max(up, o)))
+    qty = size_shares(eq, cap, up, dn, o)
     s.update(open_px=o, prior_high=hi, prior_low=lo, up=up, dn=dn, qty=qty, equity=eq)
     if up - dn < MIN_RISK or qty < 1:
-        note(s, f"Diapazons pārāk mazs ({up - dn:.2f} $), darījuma nebūs.")
+        note(s, skip_text(up, dn))
         s.update(open_done=True); return
     if m1.high.max() >= up or m1.low.min() <= dn:
         note(s, f"Bots sāka {now():%H:%M}, un cena jau bija aizsniegusi līmeni. Šodien izlaists.")
@@ -254,7 +268,7 @@ def watch(api, s):
         p = api.latest_price(SYMBOL)
         side = 1 if p >= s["up"] else (-1 if p <= s["dn"] else 0)
         if side:
-            o = api.market_order(SYMBOL, "buy" if side == 1 else "sell", s["qty"], f"W-{day}-entry")
+            o = api.market_order(SYMBOL, "buy" if side == 1 else "sell", s["qty"], f"{ORDER_PREFIX}-{day}-entry")
             s["orders"] = {"entry": o["id"]}; save(s)
             for _ in range(60):
                 o = api.order(o["id"])
@@ -307,7 +321,7 @@ def protect(api, s):
         close_now(api, s, "cena jau aiz stopa")
         return
     try:
-        so = api.stop_order(SYMBOL, need, t["qty"], t["stop"], f"W-{s['day']}-stop-{int(time.time())}")
+        so = api.stop_order(SYMBOL, need, t["qty"], t["stop"], f"{ORDER_PREFIX}-{s['day']}-stop-{int(time.time())}")
         t["stop_order"] = so["id"]
         note(s, f"Stops brokerī pie {t['stop']:.2f}.")
     except ApiError as e:
@@ -351,7 +365,7 @@ def close_now(api, s, how):
     t = s["trade"]
     if t.get("stop_order"):
         cancel_quiet(api, t["stop_order"])
-    o = api.market_order(SYMBOL, "sell" if t["side"] == 1 else "buy", t["qty"], f"W-{s['day']}-exit")
+    o = api.market_order(SYMBOL, "sell" if t["side"] == 1 else "buy", t["qty"], f"{ORDER_PREFIX}-{s['day']}-exit")
     for _ in range(30):
         o = api.order(o["id"])
         if fill(o): break
