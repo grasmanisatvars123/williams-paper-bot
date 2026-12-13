@@ -85,7 +85,7 @@ class Alpaca:
     # --- used by williams_bot.py ---
     def calendar_range(self, start, end): return self._t(f"/v2/calendar?start={start}&end={end}")
     def close_position(self, symbol): return self._t(f"/v2/positions/{symbol}", "DELETE")
-    def open_orders(self, symbol): return self._t(f"/v2/orders?status=open&symbols={symbol}&limit=100")
+    def open_orders(self, symbol): return self._t(f"/v2/orders?status=open&symbols={symbol}&limit=100&nested=true")
 
     def position(self, symbol):
         """The position dict, or None when there is none."""
@@ -100,6 +100,13 @@ class Alpaca:
         return self._t("/v2/orders", "POST", {"symbol": symbol, "qty": str(qty), "side": side, "type": "stop",
                                               "stop_price": f"{stop:.2f}", "time_in_force": "day",
                                               "client_order_id": client_id})
+
+    def oco_exit(self, symbol, side, qty, take_profit, stop, client_id):
+        """Exit an open position with a take-profit limit and a stop in one OCO order (cancelling one cancels both)."""
+        return self._t("/v2/orders", "POST", {"symbol": symbol, "qty": str(qty), "side": side, "type": "limit",
+                                              "time_in_force": "day", "order_class": "oco", "client_order_id": client_id,
+                                              "take_profit": {"limit_price": f"{take_profit:.2f}"},
+                                              "stop_loss": {"stop_price": f"{stop:.2f}"}})
 
     def market_order(self, symbol, side, qty, client_id, tif="day"):
         """tif "cls" = market-on-close (Alpaca accepts it until 15:50 New York)."""

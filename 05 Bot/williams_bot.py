@@ -30,6 +30,12 @@ RISK_PCT = 0.10               # 10 % of equity between entry and stop (the user'
 MAX_NOTIONAL = 4.0            # position value at most 4 x equity (Alpaca's day-trading limit); in practice this
                               # cap decides the size almost every day (see 03 Strategies/Drawdown Study 2026-11-21.md)
 MIN_RISK = 0.10               # $ per share; 1 index point
+# Since 2026-12-13 (Trading Vault lab "2026-12-13 Profit Search", chosen on 2016-2022, better on 2022-2026 and with
+# double costs): levels at open +/- 0.6 x yesterday's range, stop at today's OPEN, target 2R (OCO order at Alpaca).
+# Before: 0.5 x range, stop at the other level, no target.
+K = 0.6
+STOP_AT_OPEN = True
+TARGET_R = 2.0
 ENTRY_END = "12:00"
 POLL = 10
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -95,7 +101,7 @@ def journal(s):
            'strategy: "[[Overnight Report 2026-11-18|Williams]]"', f"trades: {1 if t else 0}",
            f"result_R: {r:.2f}" if r is not None else "result_R: ", "---", f"# {s['day']} {NAME} Bot", "",
            "Rakstījis bots. Noteikums: pārrāvums no atvēršanas ± puse no vakardienas diapazona, līdz 12:00 NY, "
-           "stops otrā līnijā, ārā pie slēguma. Papīra konts, nav īsta nauda.", "", "## Līmeņi"]
+           "kopš 2026-12-13 0,6 × diapazons, stops pie atvēršanas cenas, mērķis 2R, citādi ārā pie slēguma. Papīra konts, nav īsta nauda.", "", "## Līmeņi"]
     if s["up"]:
         out += [f"- Vakardienas diapazons: {s['prior_low']:.2f} – {s['prior_high']:.2f} "
                 f"({s['prior_high'] - s['prior_low']:.2f} $)",
@@ -197,10 +203,22 @@ def cancel_quiet(api, oid):
         log.info("cancel %s: %s", oid, e)
 
 
-# ---------------------------------------------------------------- size (lucid_bot.py replaces these two)
+# ---------------------------------------------------------------- stop, target, size (lucid_bot.py replaces size)
+def risk_per_share(up, dn, o):
+    return (up - o) if STOP_AT_OPEN else (up - dn)
+
+
+def stop_for(s, side):
+    return s["open_px"] if STOP_AT_OPEN else (s["dn"] if side == 1 else s["up"])
+
+
+def target_for(t):
+    return px(t["entry"] + t["side"] * TARGET_R * abs(t["entry"] - t["stop"])) if TARGET_R else None
+
+
 def size_shares(eq, cap, up, dn, o):
-    """Shares: RISK_PCT of equity between the levels, at most `cap` dollars of SPY."""
-    return int(min(RISK_PCT * eq / max(up - dn, 1e-9), cap / max(up, o)))
+    """Shares: RISK_PCT of equity between entry and stop, at most `cap` dollars of SPY."""
+    return int(min(RISK_PCT * eq / max(risk_per_share(up, dn, o), 1e-9), cap / max(up, o)))
 
 
 def skip_text(up, dn):
@@ -222,7 +240,7 @@ def phase_open(api, s):
         s.update(open_done=True); return
     o = float(m1.open.iloc[0])
     rg = hi - lo
-    up, dn = px(o + rg / 2), px(o - rg / 2)
+    up, dn = px(o + K * rg), px(o - K * rg)
     acct = api.account()
     eq = float(acct["equity"])
     bp = float(acct.get("daytrading_buying_power") or 0)    # Alpaca refuses orders above this
@@ -270,7 +288,7 @@ def entered(api, s, side, o):
         time.sleep(1)
     f = fill(o)
     if f:
-        s["trade"] = dict(side=side, entry=f[0], entry_time=f"{f[1]:%H:%M}", stop=s["dn"] if side == 1 else s["up"],
+        s["trade"] = dict(side=side, entry=f[0], entry_time=f"{f[1]:%H:%M}", stop=stop_for(s, side),
                           qty=int(float(o["filled_qty"])), stop_order=None)
         note(s, f"Ieeja {'pirkt' if side == 1 else 'pārdot'} {s['trade']['qty']} pie {f[0]:.2f} (līmenis "
                 f"{s['up'] if side == 1 else s['dn']:.2f}).")
@@ -350,13 +368,14 @@ def protect(api, s):
             note(s, "SPY pozīcija bez šodienas līmeņiem, aizvērta.")
             return
         s["trade"] = t = dict(side=side, entry=float(pos["avg_entry_price"]), entry_time=f"{now():%H:%M}",
-                              stop=s["dn"] if side == 1 else s["up"], qty=int(abs(q)), stop_order=None)
+                              stop=stop_for(s, side), qty=int(abs(q)), stop_order=None)
         note(s, f"Brokerī atrasta pozīcija ({'pirkts' if side == 1 else 'pārdots'} {t['qty']} pie {t['entry']:.2f}), "
                 f"pievienota šodienas darījumam.")
     t["qty"] = int(abs(q))
     need = "sell" if t["side"] == 1 else "buy"
     live = api.open_orders(SYMBOL)
-    ok = [o for o in live if o["side"] == need and o["type"] == "stop" and int(float(o["qty"])) == t["qty"]]
+    want_type = "limit" if (t.get("target") or (TARGET_R and "target" not in t)) else "stop"   # OCO = limit parent
+    ok = [o for o in live if o["side"] == need and o["type"] == want_type and int(float(o["qty"])) == t["qty"]]
     for o in live:
         if not ok or o["id"] != ok[0]["id"]:
             cancel_quiet(api, o["id"])
@@ -370,6 +389,19 @@ def protect(api, s):
     if (p - t["stop"]) * t["side"] <= 0:
         close_now(api, s, "cena jau aiz stopa")
         return
+    tg = t["target"] if "target" in t else target_for(t)
+    if tg is not None and (p - tg) * t["side"] >= 0:
+        close_now(api, s, "mērķis")
+        return
+    if tg is not None:
+        try:
+            so = api.oco_exit(SYMBOL, need, t["qty"], tg, t["stop"], f"{ORDER_PREFIX}-{s['day']}-oco-{int(time.time())}")
+            t["stop_order"] = so["id"]; t["target"] = tg
+            note(s, f"Brokerī stops {t['stop']:.2f} un mērķis {tg:.2f} (OCO).")
+            return
+        except ApiError as e:
+            note(s, f"Alpaca nepieņēma OCO ({str(e)[:80]}); tikai stops, bez mērķa.")
+    t["target"] = None
     try:
         so = api.stop_order(SYMBOL, need, t["qty"], t["stop"], f"{ORDER_PREFIX}-{s['day']}-stop-{int(time.time())}")
         t["stop_order"] = so["id"]
@@ -396,7 +428,7 @@ def phase_noon(api, s):
         else:
             k = got[0]; side = 1 if k == "buy" else -1; other = "sell" if k == "buy" else "buy"
             e, et = f[k]
-            s["trade"] = dict(side=side, entry=e, entry_time=f"{et:%H:%M}", stop=s["dn"] if side == 1 else s["up"],
+            s["trade"] = dict(side=side, entry=e, entry_time=f"{et:%H:%M}", stop=stop_for(s, side),
                               qty=int(float(o[k]["filled_qty"])), stop_order=s["orders"][other])
             if len(got) == 2:
                 finish(s, *f[other], "stops")
@@ -428,6 +460,17 @@ def close_now(api, s, how):
     finish(s, f[0], f[1], how)
 
 
+def exit_fill(o):
+    """(price, time, how) when the exit order (OCO take-profit parent, its stop leg, or a plain stop) has filled."""
+    if not o: return None
+    if fill(o):
+        return (*fill(o), "mērķis" if o.get("type") == "limit" else "stops")
+    for leg in o.get("legs") or []:
+        if fill(leg):
+            return (*fill(leg), "stops")
+    return None
+
+
 def phase_close(api, s):
     day = s["day"]
     t = s["trade"]
@@ -436,14 +479,15 @@ def phase_close(api, s):
     close = at(day, s["close_time"])
     sleep_until(close - pd.Timedelta(minutes=2))          # the stop stays at the broker until 15:58
     so = api.order(t["stop_order"])
-    if fill(so):
-        finish(s, *fill(so), "stops")
+    if exit_fill(so):
+        finish(s, *exit_fill(so))
         s.update(close_done=True); return
     if now() < close:
         cancel_quiet(api, t["stop_order"])
+        time.sleep(2)
         so = api.order(t["stop_order"])
-        if fill(so):                                         # filled while being cancelled
-            finish(s, *fill(so), "stops")
+        if exit_fill(so):                                    # filled while being cancelled
+            finish(s, *exit_fill(so))
         else:
             close_now(api, s, "slēgums")
         s.update(close_done=True); return

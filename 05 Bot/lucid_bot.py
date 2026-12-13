@@ -1,8 +1,8 @@
 """Lucid paper bot (from 2026-12-14): the Williams rules on a SECOND Alpaca paper account, sized and scored as if it
 were a LucidFlex $25K futures account (the user's request on 2026-12-13). PAPER ONLY, nothing here is real money.
 
-Trades: exactly the Williams rule (williams_bot.py): SPY breakout of open +/- 0.5 x yesterday's range until 12:00,
-stop at the other level, out at 15:58. 1 Micro E-mini S&P (MES, $5 per S&P point) ~ 50 SPY shares (1 SPY dollar ~
+Trades: exactly the Williams rule (williams_bot.py): SPY breakout of open +/- K x yesterday's range until 12:00
+(since 2026-12-13: K 0.6, stop at today's open, target 2R via an OCO order), out at 15:58. 1 Micro E-mini S&P (MES, $5 per S&P point) ~ 50 SPY shares (1 SPY dollar ~
 10 S&P points). Size since 2026-12-13 (Trading Vault lab "2026-12-13 Lucid Optimizer", rule "W1 B300/B400", chosen
 on 2016-2022 and checked on 2022-2026): MES = floor(budget / (stop distance per MES + $4.50)), at most 20, with the
 budget $300 in the evaluation and $400 in the funded account, DOUBLED on NR4 days (yesterday's range narrower than
@@ -45,22 +45,23 @@ log = logging.getLogger("lucid")
 TODAY = dict(day=None, nr4=False)          # filled by auto() before the Williams phases run
 
 
-def mes_count(up, dn):
+def mes_count(up, dn, o):
     b = load_book()
     budget = (BUDGET_EVAL if b["phase"] == "eval" else BUDGET_FUNDED) * (NR4_FACTOR if TODAY["nr4"] else 1.0)
     cap = MAX_MES if b["phase"] == "eval" or b["bal"] - START >= 1000 else 10    # Lucid funded scaling plan
-    return int(min(cap, budget // ((up - dn) * MES_SHARES + COST_MES))), budget
+    return int(min(cap, budget // (wb.risk_per_share(up, dn, o) * MES_SHARES + COST_MES))), budget
 
 
 def size_shares(eq, cap, up, dn, o):
-    k, budget = mes_count(up, dn)
+    k, budget = mes_count(up, dn, o)
     json.dump(dict(mes=k, budget=budget, nr4=TODAY["nr4"]), open(mes_file(TODAY["day"]), "w"))
     return int(min(k * MES_SHARES, cap / max(up, o))) if k > 0 else 0
 
 
 def skip_text(up, dn):
-    k, budget = mes_count(up, dn)
-    return (f"Stops pārāk tālu: 1 MES riskētu {(up - dn) * MES_SHARES + COST_MES:.0f} $, šodienas riska budžets "
+    o = (up + dn) / 2
+    k, budget = mes_count(up, dn, o)
+    return (f"Stops pārāk tālu: 1 MES riskētu {wb.risk_per_share(up, dn, o) * MES_SHARES + COST_MES:.0f} $, šodienas riska budžets "
             f"{budget:.0f} $. Darījuma nebūs.")
 
 
