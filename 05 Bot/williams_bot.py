@@ -392,6 +392,10 @@ def auto(api):
     if s["done"]:
         print(f"{day}: jau pabeigts"); return
     t = now()
+    if t < at(day, "06:40") and not s["open_done"]:
+        # GitHub has started scheduled runs 10-17 hours late since 2026-12-08: a night start would sleep until 09:31,
+        # be cut off by the job time limit mid-watch and leave the next run to see a fresh position as "left over".
+        print(f"{day}: par agru ({t:%H:%M} New York), šis palaidiens beidzas"); return
     early_close = sess[1] <= "14:00"
     try:
         if s["open_done"] and s.get("up") is not None and at(day, "09:31") <= t < at(day, s["close_time"]):
