@@ -203,6 +203,20 @@ def cancel_quiet(api, oid):
         log.info("cancel %s: %s", oid, e)
 
 
+def cancel_symbol_orders(api):
+    """Cancel every open SPY order of this account, OCO legs included, and wait until none is left."""
+    for _ in range(10):
+        live = api.open_orders(SYMBOL)
+        if not live:
+            return
+        for o in live:
+            cancel_quiet(api, o["id"])
+            for leg in o.get("legs") or []:
+                if leg.get("status") in ("new", "accepted", "held", "pending_new"):
+                    cancel_quiet(api, leg["id"])
+        time.sleep(1)
+
+
 # ---------------------------------------------------------------- stop, target, size (lucid_bot.py replaces size)
 def risk_per_share(up, dn, o):
     return (up - o) if STOP_AT_OPEN else (up - dn)
@@ -381,6 +395,8 @@ def protect(api, s):
             cancel_quiet(api, o["id"])
     if ok:
         t["stop_order"] = ok[0]["id"]
+        if want_type == "limit" and ok[0].get("limit_price"):
+            t["target"] = float(ok[0]["limit_price"])
         return
     for _ in range(20):                                  # wait until the cancels have gone through
         if not api.open_orders(SYMBOL): break
@@ -451,6 +467,10 @@ def close_now(api, s, how):
     t = s["trade"]
     if t.get("stop_order"):
         cancel_quiet(api, t["stop_order"])
+    cancel_symbol_orders(api)                            # no stop or OCO leg may stay behind and reopen a position
+    so = api.order(t["stop_order"]) if t.get("stop_order") else None
+    if exit_fill(so):                                    # it filled before the cancel went through
+        finish(s, *exit_fill(so)); return
     o = api.market_order(SYMBOL, "sell" if t["side"] == 1 else "buy", t["qty"], f"{ORDER_PREFIX}-{s['day']}-exit")
     for _ in range(30):
         o = api.order(o["id"])
