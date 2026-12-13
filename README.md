@@ -30,3 +30,10 @@ consistency, $1,000 end-of-day trailing max loss locked at $25,100, $4.50 costs 
 and the same trades on 20,000 EUR of own money before and after Latvian 25.5 % tax. Journal pages "Lucid Paper".
 Secrets `LUCID_ALPACA_API_KEY` / `LUCID_ALPACA_SECRET_KEY` (Desktop script "Lucid konts.bat"); without them each
 run stops at once. The Alpaca account should keep the default 100,000 USD (never under 25,000 USD: pattern day trader rule).
+
+## Rule change 2026-12-13
+Both bots (Williams and Lucid) now use levels at open +/- **0.6** x yesterday's range, the stop at **today's open**
+and a **2R target**; entry with one stop order at the nearer level (no more price polling); exits with one OCO order
+(take-profit + stop). Source: Trading Vault `03 Strategies/Strategy Lab/2026-12-13 Profit Search.md` (pre-registered,
+chosen on 2016-2022, better on 2022-2026 and with double costs). The Lucid bot also follows Lucid's funded scaling
+plan (max 10 micros while the profit is under $1,000).
