@@ -47,3 +47,18 @@ gets the other half (`NOISE_ON` / `SPLIT` in `lucid_bot.py`). The Lucid book rea
 Offline check: 40 random 2023-2026 days replayed through the bot with the real minutes gave the same P&L as the lab
 on 40/40 days; three runs handing over gave the same result as one run on 39/40 (the other was a check run 20 minutes
 late, as designed).
+
+## QQQ NOISE on the Williams account (from 2026-12-15)
+Trading Vault lab "2026-12-14 NOISE on Williams Account" (pre-registered, passed): on 2022-11..2026-11 Williams
+alone at 4 x made +21 %/yr with a worst fall of -26 %; Williams at 2 x plus QQQ NOISE with the VWAP trail at 2 x made
++29 %/yr with -24 % (2012-2015: +7 % vs +2 %). With double costs both are much weaker (+14 % vs +12 %), and 2016-2022
+both fell about -46 % to -55 % at some point: this is a very risky paper set-up.
+- `noise_bot.py` with `NOISE_ACCOUNT=williams`, workflow `noise-williams.yml` (own concurrency group, Williams keys):
+  real QQQ shares, 2 x equity per signal (at most 47.5 % of the morning's day-trading buying power), checks at
+  10:00 ... 15:30, long only above max(upper band, VWAP), short only below min(lower band, VWAP), out at 15:57 with a
+  market order (bot 3 buys VOO at 15:46 / 15:58:40). A change of side is sent as two orders.
+- VWAP: full-market SIP minutes up to 16 minutes back plus the newest IEX minutes (free data).
+- `williams_bot.py`: `NOISE_ON = True` gives Williams at most 2 x equity and 47.5 % of the buying power; `False`
+  restores 4 x / 95 % (then also remove noise-williams.yml from trigger.ps1).
+- Tested: replay on 60 random 2023-2026 days with a fake broker equals the lab on 60/60; the Lucid NOISE replay
+  still equals its lab on 40/40.

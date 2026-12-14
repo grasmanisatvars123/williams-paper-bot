@@ -116,7 +116,7 @@ class Alpaca:
     def latest_price(self, symbol, feed="iex"):
         return float(self._req("GET", f"{DATA_URL}/{symbol}/trades/latest?feed={feed}")["trade"]["p"])
 
-    def bars(self, symbol, tf, start, end=None, feed="iex"):
+    def bars(self, symbol, tf, start, end=None, feed="iex", volume=False):
         q = {"timeframe": tf, "feed": feed, "limit": 10000, "adjustment": "raw", "sort": "asc",
              "start": pd.Timestamp(start).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")}
         if end is not None:
@@ -128,10 +128,10 @@ class Alpaca:
             if not r.get("next_page_token"):
                 break
             q["page_token"] = r["next_page_token"]
+        cols = ["open", "high", "low", "close"] + (["volume"] if volume else [])
         if not rows:
-            return pd.DataFrame(columns=["open", "high", "low", "close"],
-                                index=pd.DatetimeIndex([], tz="America/New_York"))
-        df = pd.DataFrame(rows).rename(columns={"o": "open", "h": "high", "l": "low", "c": "close"})
+            return pd.DataFrame(columns=cols, index=pd.DatetimeIndex([], tz="America/New_York"))
+        df = pd.DataFrame(rows).rename(columns={"o": "open", "h": "high", "l": "low", "c": "close", "v": "volume"})
         df.index = pd.to_datetime(df.t, utc=True).dt.tz_convert("America/New_York")
         df.index.name = None
-        return df[["open", "high", "low", "close"]].astype(float)
+        return df[cols].astype(float)

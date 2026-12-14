@@ -27,8 +27,12 @@ NY = "America/New_York"
 SYMBOL = "SPY"
 START = "2026-11-18"          # moved up from 2026-11-23 at the user's request; the TJR test ended 2026-11-17
 RISK_PCT = 0.10               # 10 % of equity between entry and stop (the user's choice on 2026-11-21, paper only)
-MAX_NOTIONAL = 4.0            # position value at most 4 x equity (Alpaca's day-trading limit); in practice this
-                              # cap decides the size almost every day (see 03 Strategies/Drawdown Study 2026-11-21.md)
+# Since 2026-12-14 QQQ NOISE (noise_bot.py with NOISE_ACCOUNT=williams, workflow noise-williams.yml) shares this
+# account (lab "2026-12-14 NOISE on Williams Account", pre-registered, passed): each gets at most 2 x equity and
+# 47.5 % of the day-trading buying power. NOISE_ON = False: Williams alone with 4 x and 95 % as before.
+NOISE_ON = True
+MAX_NOTIONAL = 2.0 if NOISE_ON else 4.0   # position value at most this x equity; in practice this cap decides
+BP_SHARE = 0.475 if NOISE_ON else 0.95    # the size almost every day (see 03 Strategies/Drawdown Study 2026-11-21.md)
 MIN_RISK = 0.10               # $ per share; 1 index point
 # Since 2026-12-13 (Trading Vault lab "2026-12-13 Profit Search", chosen on 2016-2022, better on 2022-2026 and with
 # double costs): levels at open +/- 0.6 x yesterday's range, stop at today's OPEN, target 2R (OCO order at Alpaca).
@@ -258,7 +262,7 @@ def phase_open(api, s):
     acct = api.account()
     eq = float(acct["equity"])
     bp = float(acct.get("daytrading_buying_power") or 0)    # Alpaca refuses orders above this
-    cap = min(MAX_NOTIONAL * eq, 0.95 * bp) if bp > 0 else MAX_NOTIONAL * eq
+    cap = min(MAX_NOTIONAL * eq, BP_SHARE * bp) if bp > 0 else MAX_NOTIONAL * eq
     qty = size_shares(eq, cap, up, dn, o)
     s.update(open_px=o, prior_high=hi, prior_low=lo, up=up, dn=dn, qty=qty, equity=eq)
     if up - dn < MIN_RISK or qty < 1:
@@ -282,7 +286,7 @@ def record_leftover(api, o, day):
         if o.get("status") == "filled": break
         time.sleep(1)
     f = fill(o)
-    days = sorted(x[:-5] for x in os.listdir(STATE_DIR) if x[:-5] < day and x.endswith(".json") and x[:4].isdigit())
+    days = sorted(x[:-5] for x in os.listdir(STATE_DIR) if x[:-5] < day and x.endswith(".json") and len(x) == 15 and x[:4].isdigit())
     for d in reversed(days):
         prev = load(d)
         t = prev.get("trade")

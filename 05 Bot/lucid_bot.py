@@ -41,6 +41,7 @@ NOISE_ON = True
 SPLIT = 0.5 if NOISE_ON else 1.0
 
 wb.NAME = "Lucid Paper"
+wb.MAX_NOTIONAL, wb.BP_SHARE = 4.0, 0.95     # the Lucid account's Alpaca order cap (its NOISE is sized in MNQ budgets)
 wb.MSG_HEAD = "Lucid bots (iedomāts Lucid 25K konts)"
 wb.ORDER_PREFIX = "L"
 wb.STATE_DIR = os.path.join(wb.HERE, "state_lucid")
