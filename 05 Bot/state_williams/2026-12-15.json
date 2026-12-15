@@ -1,0 +1,22 @@
+{
+ "day": "2026-12-15",
+ "open_px": 701.27,
+ "prior_high": 711.64,
+ "prior_low": 697.35,
+ "up": 709.84,
+ "dn": 692.7,
+ "qty": 268,
+ "equity": 95379.37,
+ "mode": "watch",
+ "orders": {},
+ "entry_side": null,
+ "trade": null,
+ "notes": [
+  "09:31 L\u012bme\u0146i: pirkt virs 709.84, p\u0101rdot zem 692.70, 268 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00."
+ ],
+ "open_done": true,
+ "noon_done": true,
+ "close_done": false,
+ "done": false,
+ "close_time": "16:00"
+}
