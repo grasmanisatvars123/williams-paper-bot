@@ -26,16 +26,22 @@
   "149": "633.98 josla 627.89-641.26 (VWAP 634.25) -> +0",
   "179": "632.63 josla 627.46-641.70 (VWAP 634.17) -> +0",
   "209": "632.07 josla 626.30-642.86 (VWAP 634.08) -> +0",
-  "239": "632.03 josla 626.27-642.89 (VWAP 634.02) -> +0"
+  "239": "632.03 josla 626.27-642.89 (VWAP 634.02) -> +0",
+  "269": "630.10 josla 626.01-643.16 (VWAP 633.75) -> +0",
+  "299": "632.70 josla 626.26-642.91 (VWAP 633.42) -> +0",
+  "329": "631.75 josla 625.75-643.42 (VWAP 633.35) -> +0",
+  "359": "630.87 josla 625.72-643.46 (VWAP 633.21) -> +0"
  },
  "orders": [],
  "notes": [
   "08:05 Konts 95,379 $, dienas pirk\u0161anas sp\u0113ja 0 $.",
   "08:05 14 dienu troksnis: 10:00 0.528%, 12:00 0.619%, 15:30 0.963%; vakar sl\u0113gums 631.80.",
   "10:00 Atv\u0113r\u0161ana 637.32 (sip).",
-  "13:30 \u0160\u012b palai\u0161ana beidz darbu, n\u0101kam\u0101 turpin\u0101s."
+  "13:30 \u0160\u012b palai\u0161ana beidz darbu, n\u0101kam\u0101 turpin\u0101s.",
+  "15:57 NOISE dienas darbs pabeigts: QQQ rezult\u0101ts +0 $."
  ],
- "done": false,
+ "done": true,
  "eq": 95379.37,
- "dtbp": 0.0
+ "dtbp": 0.0,
+ "pnl": 0.0
 }
