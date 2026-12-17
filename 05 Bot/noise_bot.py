@@ -38,7 +38,7 @@ SYMBOL = "QQQ"
 MNQ_SHARES = 80
 UNIT_SH = 1 if W else MNQ_SHARES          # shares per unit of s["mnq"] (Williams account: the unit is one share)
 LEV = 2.0                                  # Williams account: 2 x equity per signal
-DTBP_SHARE = 0.475                         # ... and at most this share of the morning's buying power
+DTBP_SHARE = 0.475                         # ... and at most this share of the full intraday buying power (4 x equity)
 VWAP_ON = W
 COST_MNQ = 3.00            # commission + fees $2 per round trip, 1 tick ($0.50) slippage each side
 SIZE_BP = 2.0              # the lab's cost in the size formula
@@ -216,9 +216,9 @@ def go_to(api, s, target_mnq, when, tif="day"):
 
 def size(s, c, price):
     if W:
-        cap = LEV * s["eq"]
-        if s.get("dtbp"):
-            cap = min(cap, DTBP_SHARE * s["dtbp"])
+        # 4 x equity is the account's full intraday buying power. Not the buying power read at the start: on 2026-12-17
+        # the run started after Williams had bought, and that halved the size. go_to() still checks what is free now.
+        cap = min(LEV, DTBP_SHARE * 4) * s["eq"]
         return int(max(0, cap // price))
     b = lb.load_book()
     budget = (lb.BUDGET_EVAL if b["phase"] == "eval" else lb.BUDGET_FUNDED) * lb.SPLIT
