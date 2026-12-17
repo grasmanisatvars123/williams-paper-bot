@@ -29,7 +29,7 @@ START = "2026-11-18"          # moved up from 2026-11-23 at the user's request; 
 RISK_PCT = 0.10               # 10 % of equity between entry and stop (the user's choice on 2026-11-21, paper only)
 # Since 2026-12-14 QQQ NOISE (noise_bot.py with NOISE_ACCOUNT=williams, workflow noise-williams.yml) shares this
 # account (lab "2026-12-14 NOISE on Williams Account", pre-registered, passed): each gets at most 2 x equity and
-# 47.5 % of the day-trading buying power. NOISE_ON = False: Williams alone with 4 x and 95 % as before.
+# 47.5 % of the buying power. NOISE_ON = False: Williams alone with 4 x and 95 % as before.
 NOISE_ON = True
 MAX_NOTIONAL = 2.0 if NOISE_ON else 4.0   # position value at most this x equity; in practice this cap decides
 BP_SHARE = 0.475 if NOISE_ON else 0.95    # the size almost every day (see 03 Strategies/Drawdown Study 2026-11-21.md)
@@ -261,7 +261,7 @@ def phase_open(api, s):
     up, dn = px(o + K * rg), px(o - K * rg)
     acct = api.account()
     eq = float(acct["equity"])
-    bp = float(acct.get("daytrading_buying_power") or 0)    # Alpaca refuses orders above this
+    bp = float(acct.get("buying_power") or 0)    # Alpaca refuses orders above this (the old day-trading field is gone)
     cap = min(MAX_NOTIONAL * eq, BP_SHARE * bp) if bp > 0 else MAX_NOTIONAL * eq
     qty = size_shares(eq, cap, up, dn, o)
     s.update(open_px=o, prior_high=hi, prior_low=lo, up=up, dn=dn, qty=qty, equity=eq)

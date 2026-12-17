@@ -7,7 +7,7 @@ It runs on GitHub Actions; this repository is public only so the Actions minutes
 - levels = today's 09:30 New York open ± 0.5 × yesterday's 09:30–16:00 range
 - the first level reached before 12:00 is the entry (up = buy, down = sell), one trade a day
 - the other level is the stop; no target; out at 15:58
-- size: 10 % of equity between entry and stop (since 2026-11-21), position at most 4 × equity and 95 % of the day-trading buying power; the 4 × cap decides the size on almost every day
+- size: 10 % of equity between entry and stop (since 2026-11-21), position at most 4 × equity and 95 % of the buying power; the 4 × cap decides the size on almost every day
 
 Alpaca refuses a buy stop and a sell stop on the same symbol at once, so the bot watches the price from 09:31 to
 12:00, enters at market and then places the stop. Every run first checks the account and makes sure any SPY
@@ -54,7 +54,7 @@ alone at 4 x made +21 %/yr with a worst fall of -26 %; Williams at 2 x plus QQQ 
 +29 %/yr with -24 % (2012-2015: +7 % vs +2 %). With double costs both are much weaker (+14 % vs +12 %), and 2016-2022
 both fell about -46 % to -55 % at some point: this is a very risky paper set-up.
 - `noise_bot.py` with `NOISE_ACCOUNT=williams`, workflow `noise-williams.yml` (own concurrency group, Williams keys):
-  real QQQ shares, 2 x equity per signal (at most 47.5 % of the morning's day-trading buying power), checks at
+  real QQQ shares, 2 x equity per signal (at most 47.5 % of the morning's buying power), checks at
   10:00 ... 15:30, long only above max(upper band, VWAP), short only below min(lower band, VWAP), out at 15:57 with a
   market order (bot 3 buys VOO at 15:46 / 15:58:40). A change of side is sent as two orders.
 - VWAP: full-market SIP minutes up to 16 minutes back plus the newest IEX minutes (free data).

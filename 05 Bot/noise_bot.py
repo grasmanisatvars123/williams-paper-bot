@@ -16,7 +16,7 @@ The imagined Lucid book (lucid_bot.py) reads the day's fills from Alpaca: the MN
 
 Since 2026-12-14 the same file also runs on the WILLIAMS paper account (env NOISE_ACCOUNT=williams, workflow
 noise-williams.yml; lab "2026-12-14 NOISE on Williams Account", pre-registered, passed): real QQQ shares, 2 x equity
-per signal (Williams SPY then at most 2 x, together at most 95 % of the day-trading buying power), and the VWAP trail
+per signal (Williams SPY then at most 2 x, together at most 95 % of the buying power), and the VWAP trail
 of the paper (long only above max(upper, VWAP), short only below min(lower, VWAP); VWAP: see vwap_at).
 A long-to-short change is sent as two orders (close, then open). Out with a market order at 15:57, so bot 3 (VOO)
 finds the buying power free at 15:58:40.
@@ -38,14 +38,14 @@ SYMBOL = "QQQ"
 MNQ_SHARES = 80
 UNIT_SH = 1 if W else MNQ_SHARES          # shares per unit of s["mnq"] (Williams account: the unit is one share)
 LEV = 2.0                                  # Williams account: 2 x equity per signal
-DTBP_SHARE = 0.475                         # ... and at most this share of the morning's day-trading buying power
+DTBP_SHARE = 0.475                         # ... and at most this share of the morning's buying power
 VWAP_ON = W
 COST_MNQ = 3.00            # commission + fees $2 per round trip, 1 tick ($0.50) slippage each side
 SIZE_BP = 2.0              # the lab's cost in the size formula
 LOOKBACK = 14
 CHECK_MIN = list(range(29, 360, 30))       # minute index (0 = 09:30) whose close decides; act one minute later
-EXIT_AT = "15:57" if W else "15:45"   # Lucid: market-on-close order (16:00 auction); Williams: market order
-EXIT_LATE = "15:59"         # plain market order if Alpaca refuses the market-on-close order
+EXIT_AT = "15:57"          # plain market order; market-on-close orders often expire unfilled on Alpaca paper (2026-12-17)
+EXIT_LATE = "15:59"         # second try if Alpaca refuses the first order
 RUN_MINUTES = float(os.environ.get("RUN_MINUTES", "330"))   # a GitHub job lasts at most 350 minutes here
 PREFIX = "WN" if W else "LN"
 log = logging.getLogger("noise")
@@ -95,13 +95,19 @@ def day_minutes(m1, day):
     return float(x.open.iloc[0]), c.ffill().bfill().values, len(x)
 
 
+def buying_power(acct):
+    """Alpaca removed "daytrading_buying_power" from the account in July 2026 (the day-trader rule ended); reading it
+    gave 0, so this bot would have traded 0 shares (found 2026-12-17, before its first signal)."""
+    return float(acct["buying_power"])
+
+
 def prepare(api, s):
     """sigma per check minute, yesterday's close and today's open."""
     day = s["day"]
     if W and s.get("eq") is None:
         a = api.account()
-        s["eq"], s["dtbp"] = float(a["equity"]), float(a.get("daytrading_buying_power") or 0)
-        note(s, f"Konts {s['eq']:,.0f} $, dienas pirkšanas spēja {s['dtbp']:,.0f} $.")
+        s["eq"], s["dtbp"] = float(a["equity"]), buying_power(a)
+        note(s, f"Konts {s['eq']:,.0f} $, pirkšanas spēja {s['dtbp']:,.0f} $.")
     if s["sig"] is None:
         days, last = full_days_before(api, day, LOOKBACK)
         m1 = api.bars(SYMBOL, "1Min", wb.at(days[0], "09:30"), wb.at(last["date"], "16:00"), feed="sip")
@@ -177,7 +183,7 @@ def go_to(api, s, target_mnq, when, tif="day"):
     want_sh = target_mnq * UNIT_SH
     if want_sh != 0 and abs(want_sh) > abs(have):
         a = api.account()
-        bp = float(a.get("daytrading_buying_power") or 0) if W else float(a["buying_power"])
+        bp = buying_power(a)
         room = bp * 0.95 / api.latest_price(SYMBOL)
         want_sh = int(np.sign(want_sh)) * int(min(abs(want_sh), abs(have) + room))
     q = want_sh - have
@@ -241,8 +247,6 @@ def auto(api):
     s = load(day)
     if s["done"]:
         print(f"{day}: NOISE jau pabeigts"); return
-    if W and day < "2026-12-15":            # today (2026-12-14) Williams already trades at 4 x: start tomorrow
-        print(f"{day}: NOISE Williams kontā sāk 2026-12-15"); return
     sess = wb.session(api, day)
     if not sess or sess[1] != "16:00":
         s["done"] = True; note(s, "Birža slēgta vai saīsināta diena: NOISE netirgo."); save(s); return
@@ -275,19 +279,12 @@ def auto(api):
         if t > deadline:
             note(s, "Šī palaišana beidz darbu, nākamā aizvērs pozīciju."); return
         wb.sleep_until(t)
-        if W and (s["mnq"] != 0 or broker_qty(api) != 0):
+        if s["mnq"] != 0 or broker_qty(api) != 0:
+            m = s["mnq"]
             try:
                 go_to(api, s, 0, EXIT_AT)
             except ApiError as e:
                 note(s, f"Alpaca nepieņēma izejas orderi ({str(e)[:80]}); vēlreiz 15:59.")
-                wb.sleep_until(wb.at(day, EXIT_LATE))
-                go_to(api, s, 0, EXIT_LATE)
-        elif s["mnq"] != 0 or broker_qty(api) != 0:
-            m = s["mnq"]
-            try:
-                go_to(api, s, 0, EXIT_AT, "cls")
-            except ApiError as e:
-                note(s, f"Alpaca nepieņēma slēguma orderi ({str(e)[:80]}); ārā 15:59 ar tirgus orderi.")
                 s["mnq"] = m
                 wb.sleep_until(wb.at(day, EXIT_LATE))
                 go_to(api, s, 0, EXIT_LATE)
