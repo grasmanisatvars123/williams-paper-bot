@@ -1,0 +1,1 @@
+Williams bots, 17.12. (mācību konts, nav īsta nauda): NOPIRKA SPY (gaida, ka cena celsies) par 711.46. Ja cena aizies līdz 704.89, bots izies ar zaudējumu ap 1 669 $. Citādi tas aizvērs darījumu 22:58 pēc Latvijas laika un atsūtīs rezultātu.
