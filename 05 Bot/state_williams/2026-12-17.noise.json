@@ -16,7 +16,7 @@
  },
  "open_px": 650.66,
  "prev_close": 638.85,
- "mnq": 145,
+ "mnq": 0,
  "pos": 1,
  "checks": {
   "29": "657.64 josla 635.52-654.84 (VWAP 654.84) -> +1",
@@ -40,6 +40,14 @@
    "mnq": 145,
    "prev": 0,
    "shares": 145
+  },
+  {
+   "cid": "WN-2026-12-17-1557_0_145_1797541020",
+   "id": "dffe5a26-6c35-4bc8-80c5-b596d9752c2a",
+   "price": 666.46,
+   "mnq": 0,
+   "prev": 145,
+   "shares": -145
   }
  ],
  "notes": [
@@ -47,9 +55,12 @@
   "10:01 14 dienu troksnis: 10:00 0.521%, 12:00 0.560%, 15:30 1.013%; vakar sl\u0113gums 638.85.",
   "10:01 Atv\u0113r\u0161ana 650.66 (sip).",
   "10:02 10:00: pirkts, 145 QQQ akcijas pie 657.80 (tagad +145).",
-  "15:30 \u0160\u012b palai\u0161ana beidz darbu, n\u0101kam\u0101 aizv\u0113rs poz\u012bciju."
+  "15:30 \u0160\u012b palai\u0161ana beidz darbu, n\u0101kam\u0101 aizv\u0113rs poz\u012bciju.",
+  "15:57 15:57: bez poz\u012bcijas, 145 QQQ akcijas pie 666.46 (tagad +0).",
+  "15:57 NOISE dienas darbs pabeigts: QQQ rezult\u0101ts +1,256 $."
  ],
- "done": false,
+ "done": true,
  "eq": 95379.37,
- "dtbp": 200819.33
+ "dtbp": 200819.33,
+ "pnl": 1255.7000000000116
 }
