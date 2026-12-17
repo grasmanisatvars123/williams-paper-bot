@@ -19,7 +19,12 @@
   "stop": 704.89,
   "qty": 254,
   "stop_order": "57893c8c-6b6e-48ae-90d5-91af0eabcc73",
-  "target": 724.6
+  "target": 724.6,
+  "exit": 718.37,
+  "exit_time": "15:58",
+  "how": "sl\u0113gums",
+  "pnl": 1754.8199599999914,
+  "R": 1.0513569695918152
  },
  "notes": [
   "10:01 L\u012bme\u0146i: pirkt virs 711.41, p\u0101rdot zem 698.37, 254 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00.",
@@ -28,7 +33,7 @@
  ],
  "open_done": true,
  "noon_done": true,
- "close_done": false,
- "done": false,
+ "close_done": true,
+ "done": true,
  "close_time": "16:00"
 }
