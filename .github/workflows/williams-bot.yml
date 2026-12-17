@@ -79,6 +79,13 @@ jobs:
               # this repository takes over from the private one on 2026-11-20
               if day < "2026-11-20" or (os.path.exists(p) and json.load(open(p)).get("done") is True):
                   mode = "none"
+          # The laptop runs this bot when its lease is fresh (trading-bots-runner, since 2026-12-17); GitHub is the backup.
+          lease = f"05 Bot/lease/{day}.json"
+          if mode == "auto" and os.path.exists(lease):
+              l = json.load(open(lease))
+              age = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(l["beat"])).total_seconds()
+              if "williams" in l.get("bots", []) and age < 1500:
+                  mode = "none"
           print(f"mode={mode}")
           print(f"day={day}")
           EOF
@@ -112,6 +119,8 @@ jobs:
         run: |
           python - <<'EOF'
           import datetime, os
+          if os.environ["JOB_STATUS"] == "cancelled":      # the laptop took over
+              raise SystemExit(0)
           if os.environ["JOB_STATUS"] != "success":
               text = ("Williams bots: šodien radās tehniska kļūda, bots varēja neizpildīt savu darbu. "
                       "Tev nekas nav jādara, pasaki Claude, lai paskatās. " + os.environ["RUN_URL"])

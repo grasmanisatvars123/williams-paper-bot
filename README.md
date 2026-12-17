@@ -62,3 +62,10 @@ both fell about -46 % to -55 % at some point: this is a very risky paper set-up.
   restores 4 x / 95 % (then also remove noise-williams.yml from trigger.ps1).
 - Tested: replay on 60 random 2023-2026 days with a fake broker equals the lab on 60/60; the Lucid NOISE replay
   still equals its lab on 40/40.
+
+## Laptop first, GitHub as backup (since 2026-12-17)
+
+The Williams (SPY) and NOISE (QQQ) bots normally run on the user's laptop (`C:\Users\User\trading-bots-runner\runner.py`,
+Windows task "Trading bots runner"), because GitHub's own schedule starts hours late. The laptop writes
+`05 Bot/lease/<day>.json` and renews it every 10 minutes; the two workflows here stop at once while that file is younger
+than 25 minutes and names their bot. When the laptop is off or asleep, GitHub runs the bots as before.

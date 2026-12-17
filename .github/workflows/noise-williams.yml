@@ -74,6 +74,13 @@ jobs:
               p = f"05 Bot/state_williams/{day}.noise.json"
               if os.path.exists(p) and json.load(open(p)).get("done") is True:
                   mode = "none"
+          # The laptop runs this bot when its lease is fresh (trading-bots-runner, since 2026-12-17); GitHub is the backup.
+          lease = f"05 Bot/lease/{day}.json"
+          if mode == "auto" and os.path.exists(lease):
+              l = json.load(open(lease))
+              age = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(l["beat"])).total_seconds()
+              if "noise" in l.get("bots", []) and age < 1500:
+                  mode = "none"
           print(f"mode={mode}")
           print(f"day={day}")
           EOF
@@ -108,6 +115,8 @@ jobs:
         run: |
           python - <<'PY'
           import datetime, os
+          if os.environ["JOB_STATUS"] == "cancelled":      # the laptop took over
+              raise SystemExit(0)
           if os.environ["JOB_STATUS"] != "success":
               text = ("Williams NOISE (QQQ): šodien radās tehniska kļūda. Tev nekas nav jādara, pasaki Claude, lai paskatās. "
                       + os.environ["RUN_URL"])
