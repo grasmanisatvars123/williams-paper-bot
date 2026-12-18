@@ -12,9 +12,19 @@
   "entry": "4356db3e-1e11-4b25-8c83-ae436eb68784"
  },
  "entry_side": "buy",
- "trade": null,
+ "trade": {
+  "side": 1,
+  "entry": 725.520778,
+  "entry_time": "11:09",
+  "stop": 716.89,
+  "qty": 257,
+  "stop_order": "e2047969-d084-4189-aea9-30ae29f886c0",
+  "target": 742.78
+ },
  "notes": [
-  "09:31 L\u012bme\u0146i: pirkt virs 725.52, p\u0101rdot zem 708.26, 257 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00."
+  "09:31 L\u012bme\u0146i: pirkt virs 725.52, p\u0101rdot zem 708.26, 257 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00.",
+  "11:09 Ieeja pirkt 257 pie 725.52 (l\u012bmenis 725.52).",
+  "11:09 Broker\u012b stops 716.89 un m\u0113r\u0137is 742.78 (OCO)."
  ],
  "open_done": true,
  "noon_done": false,
