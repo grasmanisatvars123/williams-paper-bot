@@ -16,7 +16,7 @@
  },
  "open_px": 664.875,
  "prev_close": 667.51,
- "mnq": 277,
+ "mnq": 0,
  "pos": 1,
  "checks": {
   "29": "666.17 josla 661.00-671.40 (VWAP 666.24) -> +0",
@@ -40,15 +40,26 @@
    "mnq": 277,
    "prev": 0,
    "shares": 239
+  },
+  {
+   "cid": "WN-2026-12-18-1557_0_277_1797627420",
+   "id": "f3220ec2-dc22-45d5-98f9-d08b56d8d865",
+   "price": 677.22,
+   "mnq": 0,
+   "prev": 277,
+   "shares": -239
   }
  ],
  "notes": [
   "08:17 Konts 98,384 $, pirk\u0161anas sp\u0113ja 393,537 $.",
   "08:17 14 dienu troksnis: 10:00 0.583%, 12:00 0.661%, 15:30 1.018%; vakar sl\u0113gums 667.51.",
   "10:00 Atv\u0113r\u0161ana 664.88 (sip).",
-  "11:30 11:30: pirkts, 239 QQQ akcijas pie 673.89 (tagad +277)."
+  "11:30 11:30: pirkts, 239 QQQ akcijas pie 673.89 (tagad +277).",
+  "15:57 15:57: bez poz\u012bcijas, 239 QQQ akcijas pie 677.22 (tagad +0).",
+  "15:57 NOISE dienas darbs pabeigts: QQQ rezult\u0101ts +796 $."
  ],
- "done": false,
+ "done": true,
  "eq": 98384.13,
- "dtbp": 393536.52
+ "dtbp": 393536.52,
+ "pnl": 795.8700000000244
 }
