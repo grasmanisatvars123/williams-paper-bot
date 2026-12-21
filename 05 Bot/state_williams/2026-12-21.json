@@ -8,16 +8,14 @@
  "qty": 255,
  "equity": 99402.3,
  "mode": "watch",
- "orders": {
-  "entry": "4bca3822-ac31-4f0f-a519-d44b9245a7c9"
- },
- "entry_side": "sell",
+ "orders": {},
+ "entry_side": null,
  "trade": null,
  "notes": [
   "09:31 L\u012bme\u0146i: pirkt virs 739.72, p\u0101rdot zem 723.20, 255 akcijas. Bots v\u0113ro cenu l\u012bdz 12:00."
  ],
  "open_done": true,
- "noon_done": false,
+ "noon_done": true,
  "close_done": false,
  "done": false,
  "close_time": "16:00"
