@@ -1,0 +1,1 @@
+Williams bots, 22.12. (mācību konts, nav īsta nauda): PĀRDEVA SPY (gaida, ka cena kritīsies) par 725.78. Ja cena aizies līdz 728.86, bots izies ar zaudējumu ap 795 $. Citādi tas aizvērs darījumu 22:58 pēc Latvijas laika un atsūtīs rezultātu.
