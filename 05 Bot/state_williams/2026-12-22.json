@@ -27,7 +27,7 @@
   "11:24 Broker\u012b stops 728.86 un m\u0113r\u0137is 719.62 (OCO)."
  ],
  "open_done": true,
- "noon_done": false,
+ "noon_done": true,
  "close_done": false,
  "done": false,
  "close_time": "16:00"
